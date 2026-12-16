@@ -51,18 +51,14 @@
     </div>
 
     <div id="practice" hidden>
-      <h2>Simplify the fraction</h2>
-      <div class="pies">
-        <figure><svg id="pieA" viewBox="-50 -50 100 100"></svg><figcaption id="capA"></figcaption></figure>
-        <span aria-hidden="true">=</span>
-        <figure><svg id="pieB" viewBox="-50 -50 100 100"></svg><figcaption id="capB">?</figcaption></figure>
-      </div>
+      <div id="topics" role="group" aria-label="Topic"></div>
+      <div class="progress"><span id="bar"></span></div>
+      <div class="stats"><span id="score"></span><span id="streak"></span></div>
+      <h2 id="question"></h2>
+      <div id="figure"></div>
+      <div id="options"></div>
       <p id="feedback" aria-live="polite"></p>
-      <form id="answer">
-        <input id="guess" aria-label="Your answer, like 1/2" placeholder="Like 1/2" autocomplete="off">
-        <button class="primary">Check</button>
-        <button type="button" id="help">Hint</button>
-      </form>
+      <div class="controls"><button id="help">Hint</button><button id="next" class="primary" hidden>Next question</button></div>
     </div>
   </section>
 </main>
