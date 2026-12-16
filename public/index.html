@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENA voice tutor</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-state="idle">
+<header>
+  <div class="brand"><strong>SENA</strong><span>Smart Educational Neural Assistant</span></div>
+  <nav aria-label="Mode">
+    <button data-mode="live" aria-pressed="false">Live call</button>
+    <button data-mode="demo" aria-pressed="false">Demo</button>
+    <button data-mode="practice" aria-pressed="false">Practice</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stage" aria-label="Voice">
+    <div class="orb">
+      <canvas id="orb" aria-hidden="true"></canvas>
+      <svg class="timer" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/><circle id="arc" cx="50" cy="50" r="48" pathLength="100"/></svg>
+    </div>
+    <h1 id="headline" aria-live="polite">Ask me anything you're learning</h1>
+    <p id="hint"></p>
+    <input id="pass" type="password" aria-label="Passcode for live calls" placeholder="Passcode for live calls" autocomplete="off" hidden>
+    <div class="controls">
+      <button id="start" class="primary">Start talking</button>
+      <button id="mute" hidden aria-pressed="false">Mute</button>
+      <button id="recap" hidden>Recap the lesson</button>
+    </div>
+    <p id="clock" aria-label="Time left"></p>
+  </section>
+
+  <section class="side" aria-label="Lesson">
+    <div id="talk">
+      <ol id="log" aria-live="polite"></ol>
+      <div id="empty">
+        <p>Try saying one of these:</p>
+        <ul>
+          <li>"Explain equivalent fractions and ask me one question."</li>
+          <li>"Why does the Moon have phases?"</li>
+          <li>"Quiz me on Ohm's law."</li>
+        </ul>
+      </div>
+      <form id="typed" hidden>
+        <input id="text" aria-label="Type a message to SENA" placeholder="Or type here" autocomplete="off" maxlength="500">
+        <button>Send</button>
+      </form>
+    </div>
+
+    <div id="practice" hidden>
+      <h2>Simplify the fraction</h2>
+      <div class="pies">
+        <figure><svg id="pieA" viewBox="-50 -50 100 100"></svg><figcaption id="capA"></figcaption></figure>
+        <span aria-hidden="true">=</span>
+        <figure><svg id="pieB" viewBox="-50 -50 100 100"></svg><figcaption id="capB">?</figcaption></figure>
+      </div>
+      <p id="feedback" aria-live="polite"></p>
+      <form id="answer">
+        <input id="guess" aria-label="Your answer, like 1/2" placeholder="Like 1/2" autocomplete="off">
+        <button class="primary">Check</button>
+        <button type="button" id="help">Hint</button>
+      </form>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
