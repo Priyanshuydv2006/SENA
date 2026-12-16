@@ -1,9 +1,16 @@
 // Offline practice: no key or credits.
 import { TOPICS } from "./questions.js";
+import { ENGLISH } from "./english.js";
+import { DSA } from "./dsa.js";
+
+// Subjects with a second row of choices.
+const PARTS = { English: ENGLISH, DSA };
+const SUBJECTS = [...Object.keys(PARTS), ...Object.keys(TOPICS)];
+let part = "Mixed", seen = new Set();
 
 const $ = (id) => document.getElementById(id);
 const ROUND = 8;
-let topic = "Fractions", level = 1, count = 0, score = 0, streak = 0, tries = 0, question, pending;
+let topic = "English", level = 1, count = 0, score = 0, streak = 0, tries = 0, question, pending;
 
 const svg = (name, attrs, text) => {
   const el = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -42,6 +49,24 @@ function drawCircuit({ type, labels, source }) {
   return root;
 }
 
+function drawTree(values) {
+  const root = svg("svg", { viewBox: "0 0 300 170", class: "circuit" });
+  const lines = svg("g", {}), nodes = svg("g", {}), placed = [];
+  root.append(lines, nodes);
+  for (const v of values) {
+    let x = 150, y = 18, gap = 74, at = placed[0];
+    while (at) {
+      const left = v < at.v, next = left ? at.l : at.r;
+      x = at.x + (left ? -gap : gap); y = at.y + 44; gap /= 2;
+      if (!next) { const node = { v, x, y }; at[left ? "l" : "r"] = node; lines.append(svg("path", { d: `M${at.x} ${at.y}L${x} ${y}`, class: "wire" })); placed.push(node); break; }
+      at = next;
+    }
+    if (!placed.length) placed.push({ v, x, y });
+    nodes.append(svg("circle", { cx: x, cy: y, r: 13, class: "part" }), svg("text", { x, y: y + 4.5 }, v));
+  }
+  return root;
+}
+
 function status() {
   $("score").textContent = `Score ${score}`;
   $("streak").textContent = streak > 1 ? `${streak} in a row` : `Level ${level}`;
@@ -51,10 +76,18 @@ function status() {
 function show() {
   clearTimeout(pending);
   if (count === ROUND) return finish();
-  question = TOPICS[topic](level);
+  const make = PARTS[topic]?.[part] || TOPICS[topic];
+  // Avoid repeating a question within the round.
+  let key;
+  for (let n = 0; n < 40; n++) {
+    question = make(level);
+    key = question.text + (question.tree || "");
+    if (!seen.has(key)) break;
+  }
+  seen.add(key);
   tries = 0;
   $("question").textContent = question.text;
-  $("figure").replaceChildren(...(question.pie ? [drawPie(...question.pie)] : question.circuit ? [drawCircuit(question.circuit)] : []));
+  $("figure").replaceChildren(...(question.pie ? [drawPie(...question.pie)] : question.circuit ? [drawCircuit(question.circuit)] : question.tree ? [drawTree(question.tree)] : []));
   $("options").replaceChildren(...question.options.map((label, i) => {
     const b = document.createElement("button");
     b.textContent = label;
@@ -98,21 +131,23 @@ function finish() {
   status();
 }
 
-function restart() { level = 1; count = score = streak = 0; show(); }
+function restart() { seen = new Set(); level = 1; count = score = streak = 0; show(); }
 
 export function startPractice(onCorrect) {
   cheer = onCorrect;
-  $("topics").replaceChildren(...Object.keys(TOPICS).map((name) => {
+  const row = (id, names, current, choose) => $(id).replaceChildren(...names.map((name) => {
     const b = document.createElement("button");
     b.textContent = name;
-    b.setAttribute("aria-pressed", name === topic);
-    b.onclick = () => {
-      topic = name;
-      [...$("topics").children].forEach((c) => c.setAttribute("aria-pressed", c === b));
-      restart();
-    };
+    b.setAttribute("aria-pressed", name === current);
+    b.onclick = () => choose(name);
     return b;
   }));
+  const menus = () => {
+    row("topics", SUBJECTS, topic, (name) => { topic = name; part = "Mixed"; menus(); restart(); });
+    $("parts").hidden = !PARTS[topic];
+    row("parts", Object.keys(PARTS[topic] || {}), part, (name) => { part = name; menus(); restart(); });
+  };
+  menus();
   $("help").onclick = () => ($("feedback").textContent = question.hint);
   $("next").onclick = () => (count === ROUND && $("next").textContent === "Play again" ? restart() : show());
   restart();
