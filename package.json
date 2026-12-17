@@ -1,1 +1,6 @@
-{ "name": "sena-web", "private": true, "engines": { "node": "22.x" } }
+{
+  "name": "sena-web",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "dependencies": { "@google/genai": "3.11.1" }
+}

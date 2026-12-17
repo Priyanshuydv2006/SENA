@@ -1,6 +1,8 @@
-# SENA on Vercel
+# SENA
 
-Upload these files to a GitHub repository, import it in Vercel (framework preset: Other, no build command), and add
-environment variables `ELEVENLABS_API_KEY` and `SENA_PASSCODE` (optional: `SENA_AGENT_ID`). Redeploy after changing them.
-Demo and Practice work without them. Never commit a key.
-`public/sdk.js` is @elevenlabs/client 1.43.0, pre-bundled.
+Voice tutor website on Vercel: live call (Gemini Live), demo lesson and offline practice.
+
+Vercel environment variables: `GEMINI_API_KEY` (from https://aistudio.google.com/apikey) and `SENA_PASSCODE`.
+Optional: `GEMINI_LIVE_MODEL` (default `gemini-3.8-live`). Redeploy after changing them. Never commit a key.
+
+`public/sdk.js` is @google/genai 3.11.1 (web build) bundled with esbuild.

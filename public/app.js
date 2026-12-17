@@ -20,7 +20,7 @@ function setState(next, headline, hint) {
 }
 const idleHint = () => mode === "demo" ? "Demo plays a sample lesson. It uses no microphone and no credits."
   : mode === "practice" ? "Practice works without a key or credits."
-  : ready ? "Live calls last up to 3 minutes and use your ElevenLabs credits."
+  : ready ? "Live calls last up to 3 minutes and use your Gemini quota."
   : "Live calls need a key and passcode added in Vercel.";
 
 function bubble(who, text) {
@@ -29,11 +29,12 @@ function bubble(who, text) {
   item.textContent = text;
   $("log").append(item);
   $("log").scrollTop = $("log").scrollHeight;
+  return item;
 }
 
 function level() {
   if (performance.now() < cheerUntil) return 0.8;
-  if (mode === "live" && session) return 2.2 * (state === "speaking" ? session.getOutputVolume() : session.getInputVolume());
+  if (mode === "live" && session) return 3 * (state === "speaking" ? session.getOutputVolume() : session.getInputVolume());
   if (mode === "demo" && (state === "speaking" || state === "listening")) {
     const t = performance.now() / 1000;
     return Math.max(0, 0.42 + 0.3 * Math.sin(t * 9) * Math.sin(t * 2.3) + 0.15 * Math.sin(t * 17));
@@ -92,46 +93,63 @@ function startDemo() {
   timers.push(setTimeout(() => stop("That was the demo", "Choose Live call to talk to SENA yourself."), at));
 }
 
+// Gets a fresh single-use token and connects. Tries Google's other API version if the first fails.
+async function connect(passcode, mine, stream) {
+  let failure;
+  for (const version of ["v1beta", "v1alpha"]) {
+    const reply = await fetch("/api/token", { method: "POST", headers: { "x-sena": "1", "x-passcode": encodeURIComponent(passcode), "x-api-version": version } });
+    const data = await reply.json();
+    if (!reply.ok) { failure = new Error(data.error); if (reply.status !== 502) break; continue; }
+    if (mine !== run) return null;
+    const { startGemini } = await import("./gemini.js");
+    const turns = new Map();
+    try {
+      return await startGemini({
+        ...data,
+        stream: stream.clone(),
+        onModeChange: (m) => { if (mine === run) setState(m); },
+        onTranscript: (who, text, id) => {
+          if (mine !== run) return;
+          if (!turns.has(id)) turns.set(id, bubble(who, text));
+          else { turns.get(id).textContent = text; $("log").scrollTop = $("log").scrollHeight; }
+        },
+        onDisconnect: ({ reason }) => {
+          if (mine !== run) return;
+          session = null;
+          if (reason === "error") stop("The call dropped", "Check your internet connection and Gemini limits.", true);
+          else stop("Lesson finished", "Start again whenever you like.");
+        },
+      });
+    } catch (error) { failure = error; }
+  }
+  throw failure;
+}
+
 async function startLive() {
   const passcode = $("pass").value.trim();
   if (!passcode) { setState("idle", "Enter your passcode", "It is the SENA_PASSCODE you set in Vercel."); return void $("pass").focus(); }
   const mine = ++run;
   $("log").replaceChildren();
   setState("connecting"); controls(true);
+  let stream;
   try {
-    if (!navigator.mediaDevices) throw new Error("Open SENA at http://localhost so the browser can use your microphone.");
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => {
-      throw new Error("Microphone blocked or missing. Allow it in your browser and Windows settings.");
+    if (!navigator.mediaDevices) throw new Error("Open the site over https so the browser can use your microphone.");
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => {
+      throw new Error("Microphone blocked or missing. Allow it in your browser settings.");
     });
-    stream.getTracks().forEach((track) => track.stop());
     if (mine !== run) return;
-    const reply = await fetch("/api/token", { method: "POST", headers: { "x-sena": "1", "x-passcode": encodeURIComponent(passcode) } });
-    const data = await reply.json();
-    if (!reply.ok) throw new Error(data.error);
-    const { Conversation } = await import("./sdk.js");
-    if (mine !== run) return;
-    const next = await Conversation.startSession({
-      conversationToken: data.token,
-      connectionType: "webrtc",
-      onModeChange: ({ mode: m }) => { if (mine === run) setState(m === "speaking" ? "speaking" : "listening"); },
-      onMessage: ({ message, source, role }) => {
-        if (mine === run && message) bubble(source === "user" || role === "user" ? "you" : "sena", message);
-      },
-      onDisconnect: (details) => {
-        if (mine !== run) return;
-        session = null;
-        if (details?.reason === "error") stop("The call dropped", "Check your internet connection and remaining credits.", true);
-        else stop("Lesson finished", "Start again whenever you like.");
-      },
-      onError: (message) => console.error("SENA:", message),
-    });
+    const next = await connect(passcode, mine, stream);
+    if (!next) return;
     if (mine !== run) return void next.endSession();
     session = next;
     if (state === "connecting") setState("listening");
     controls(true); clock();
+    timers.push(setTimeout(() => stop("Lesson finished", "Calls last 3 minutes. Start again whenever you like."), LIMIT * 1000));
   } catch (error) {
     if (mine !== run) return;
-    stop("Couldn't start the call", error?.message || "Check your key, credits and connection.", true);
+    stop("Couldn't start the call", error?.message || "Check your key and connection.", true);
+  } finally {
+    stream?.getTracks().forEach((track) => track.stop()); // the call uses its own copy
   }
 }
 
